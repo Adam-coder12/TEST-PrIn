@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width", initial-scale=1, user-scalable="yes">
+    <title>Invasii - The Invasive Species Identifier</title>
+    <style>
+        * {margin: 0; padding: 0; box-sizing: border-box;}
+        body{
+            font-family:"Geneva", sans-serif;
+            background: linear-gradient(55deg, #5b8a5e 0%, #346d34 50%, #1b6820 100%);
+            color: #ddffe1;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 24px 16px;
+            justify-content: center;
+        }
+        h1 {
+            font-size: 7.0rem;
+            font-weight: 550;
+            font-style: normal;
+            margin-bottom: 55px;
+            letter-spacing: 2px;
+            text-align: center;
+            text-shadow: 4.1px 4.5px 6.2px rgb(59, 59, 59);
+        }
+        h4 {
+            font-size: 2.8rem;
+            font-weight: 150;
+            font-style: normal;
+            margin-bottom: 55px;
+            letter-spacing: 2px;
+            text-align: center;
+            text-shadow: 2.5px 3.5px 5.2px rgb(59, 59, 59);
+            max-width: 400px;
+            position: absolute;
+            top: 5vh;
+            font-family:'Trebuchet MS';
+        }
+        .bottom-text {
+            position: absolute;
+            bottom: 15px;
+            margin: 0;
+            left: 50%;
+            transform: translate(-50%);
+        }
+
+        .links {
+            bottom: 5px;
+            position: fixed;
+
+        }
+        .link1, .link2 {
+            font-size: 1.8rem;
+            font-weight: 200;
+            font-style: oblique;
+            margin-bottom: 15px;
+            letter-spacing: 1.5px;
+            text-align: center;
+            display: block;
+            text-decoration: none;
+            color: #ddffe1; 
+        }
+
+        .buttons {
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            gap: 25px;
+        }
+        #button1{
+            padding: 25px 15px;
+            color: #ddffe1;
+            text-decoration: none;
+            border: none;
+            border-radius: 12px;
+            width: 300px;
+            height: 100px;
+            cursor: pointer;
+            background: linear-gradient(140deg, #f74d1e, #cf0f01);
+            /*---TEXT-----*/
+            font-size: 1.5rem;
+            font-weight: 350;
+            font-style: italic;
+            text-align: center;
+        }
+        #button1:active { transform: scale(0.96); }
+        #button1.hidden { display: none; }
+
+        #webcam-container {
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+            margin-bottom: 20px;
+            border: 2px solid #3a6b33;
+        }
+        #webcam-container canvas {
+            display: block;
+            border-radius: 14px;
+        }
+        #label-container {
+            width: 100%;
+            max-width: 300px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        #label-container div {
+            background: rgba(30, 60, 30, 0.6);
+            border-radius: 12px;
+            padding: 12px 16px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            border: 1px solid rgba(90, 154, 74, 0.3);
+            transition: background 0.3s, border-color 0.3s;
+        }
+        #label-container div.best {
+            background: rgba(74, 124, 63, 0.4);
+            border-color: #7bc46a;
+            color: #c8f0c0;
+        }
+
+    </style>
+</head>
+<body>
+<h4>Our Invasive Plants Finder</h4>
+<h1>INVASII</h1>
+
+<button id="button1" onclick="init()">
+    START SCANNING
+</button>
+<div class="links">
+        <a href="https://kockovna9.webnode.sk/" class="link1" class="bottom-text" target="_blank">Made by Kockovňa</a>
+        <a href="https://forms.gle/1qmKkyDkXwHb6Fqp9" class="link2" class="bottom-text" target="_blank">Feedback</a>
+</div>
+
+<div id="webcam-container"></div>
+<div id="label-container"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+<script>
+const URL = "https://teachablemachine.withgoogle.com/models/ql8UVS0Rk/";
+let model, webcam, labelContainer, maxPredictions, lastPrediction = 0;
+
+async function init() {
+    document.getElementById("button1").classList.add("hidden");
+    const modelURL = URL + "model.json";
+    const metadataURL = URL + "metadata.json";
+    model = await tmImage.load(modelURL, metadataURL);
+    maxPredictions = model.getTotalClasses();
+
+    const flip = false;
+    webcam = new tmImage.Webcam(200, 200, flip);
+    await webcam.setup({ facingMode:"environment"});
+    await webcam.play();
+    requestAnimationFrame(loop);
+
+    document.getElementById("webcam-container").appendChild(webcam.canvas);
+    labelContainer = document.getElementById("label-container");
+    for (let i = 0; i < maxPredictions; i++) {
+        labelContainer.appendChild(document.createElement("div"));
+    }
+}
+
+async function loop(timestamp) {
+    webcam.update();
+    if (timestamp - lastPrediction > 150) {
+        await predict();
+        lastPrediction = timestamp;
+    }
+    requestAnimationFrame(loop);
+}
+
+async function predict() {
+    const prediction = await model.predict(webcam.canvas);
+    let bestIdx = 0;
+    for (let i = 0; i < maxPredictions; i++) {
+        if (prediction[i].probability > prediction[bestIdx].probability) bestIdx = i;
+    }
+    for (let i = 0; i < maxPredictions; i++) {
+        const el = labelContainer.childNodes[i];
+        el.textContent = prediction[i].className + "  " + (prediction[i].probability * 100).toFixed(0) + "%";
+        el.classList.toggle("best", i === bestIdx);
+    }
+}
+</script>
+</body>
+</html>
